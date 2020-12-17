@@ -1,34 +1,17 @@
 Name:       ibus-table
 Version:    1.9.18
-Release:    4%{?dist}
+Release:    3%{?dist}
 Summary:    The Table engine for IBus platform
 License:    LGPLv2+
 Group:      System Environment/Libraries
 URL:        http://code.google.com/p/ibus/
 Source0:    http://mfabian.fedorapeople.org/ibus-table/%{name}-%{version}.tar.gz
-Patch0:     add-a-test-suite.patch
-Patch1:     add-a-gui-test.patch
-Patch2:     use-config-not-gsettings-for-gui-test.patch
-Patch3:     fix-test-cases-for-old-ibus-table.patch
 Requires:       ibus > 1.3.0
 Requires:       python(abi) >= 3.3
 Requires:       %{__python3}
 BuildRequires:  ibus-devel > 1.3.0
 BuildRequires:  python3-devel
-# for the unit tests
-BuildRequires:  automake
-BuildRequires:  autoconf
-BuildRequires:  gettext-devel
 BuildRequires:  libappstream-glib
-BuildRequires:  desktop-file-utils
-BuildRequires:  python3-mock
-BuildRequires:  python3-gobject
-BuildRequires:  python3-gobject-base
-BuildRequires:  dbus-x11
-BuildRequires:  xorg-x11-server-Xvfb
-BuildRequires:  ibus-table-chinese-wubi-jidian
-BuildRequires:  ibus-table-chinese-cangjie
-BuildRequires:  ibus-table-chinese-stroke5
 
 Obsoletes:   ibus-table-additional < 1.2.0.20100111-5
 
@@ -46,25 +29,12 @@ Requires:       %{name} = %{version}-%{release}, pkgconfig
 %description -n %{name}-devel
 Development files for %{name}.
 
-%package tests
-Summary:        Tests for the %{name} package
-Requires:       %{name} = %{version}-%{release}
-
-%description tests
-The %{name}-tests package contains tests that can be used to verify
-the functionality of the installed %{name} package.
-
 %prep
 %setup -q
-%patch0 -p1 -b .add-a-test-suite
-%patch1 -p1 -b .add-a-gui-test
-%patch2 -p1 -b .use-config-not-gsettings-for-gui-test
-%patch3 -p1 -b .fix-test-cases-for-old-ibus-table
 
 %build
 export PYTHON=%{__python3}
-./autogen.sh --prefix=/usr
-%configure --enable-installed-tests
+%configure --disable-static --disable-additional
 %__make %{?_smp_mflags}
 
 %install
@@ -76,38 +46,6 @@ export PYTHON=%{__python3}
 
 %check
 appstream-util validate-relax --nonet %{buildroot}/%{_datadir}/metainfo/*.appdata.xml
-pushd engine
-# run doctests
-    python3 table.py
-    python3 it_util.py
-popd
-export DISPLAY=:1
-Xvfb $DISPLAY -screen 0 1024x768x16 &
-ibus-daemon -drx # not needed on Fedora 32
-# A window manager and and ibus-daemon are needed to run the GUI
-# test tests/test_gtk.py, for example i3 can be used.
-#
-# To debug what is going on if there is a problem with the GUI test
-# add BuildRequires: x11vnc and start a vnc server:
-#
-#     x11vnc -display $DISPLAY -unixsock /tmp/mysock -bg -nopw -listen localhost -xkb
-#
-# Then one can view what is going on outside of the chroot with vncviewer:
-#
-#     vncviewer /var/lib/mock/fedora-32-x86_64/root/tmp/mysock
-#
-# The GUI test will be skipped if XDG_SESSION_TYPE is not x11 or wayland.
-#
-#ibus-daemon -drx
-#touch /tmp/i3config
-#i3 -c /tmp/i3config &
-#export XDG_SESSION_TYPE=x11
-
-make check && rc=0 || rc=1
-cat tests/*.log
-if [ $rc != 0 ] ; then
-    exit $rc
-fi
 
 %clean
 %__rm -rf $RPM_BUILD_ROOT
@@ -129,17 +67,7 @@ fi
 %defattr(-, root, root, -)
 %{_datadir}/pkgconfig/%{name}.pc
 
-%files tests
-%dir %{_libexecdir}/installed-tests
-%{_libexecdir}/installed-tests/%{name}
-%dir %{_datadir}/installed-tests
-%{_datadir}/installed-tests/%{name}
-
 %changelog
-* Sat Jul 25 2020 Mike FABIAN <mfabian@redhat.com> - 1.9.18-4
-- Add gating tests to ibus-table
-- Resolves: rhbz#1682163
-
 * Thu Sep 20 2018 Tomas Orsava <torsava@redhat.com> - 1.9.18-3
 - Require the Python interpreter directly instead of using the package name
 - Related: rhbz#1619153
